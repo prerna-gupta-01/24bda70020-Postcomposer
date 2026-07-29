@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import "../App.css";
 
 function Postcomposer() {
   const [post, setPost] = useState("");
-  const [image, setImage] = useState(null);
+  const [drafts, setDrafts] = useState([]);
+  const [editIndex, setEditIndex] = useState(null);
 
   const [platforms, setPlatforms] = useState({
     twitter: false,
@@ -12,12 +13,24 @@ function Postcomposer() {
     linkedin: false,
   });
 
+  const [image, setImage] = useState(null);
+
   const limits = {
     twitter: 280,
     instagram: 2200,
     facebook: 63206,
     linkedin: 3000,
   };
+
+  useEffect(() => {
+    const savedDrafts =
+      JSON.parse(localStorage.getItem("drafts")) || [];
+    setDrafts(savedDrafts);
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("drafts", JSON.stringify(drafts));
+  }, [drafts]);
 
   const handlePlatform = (platform) => {
     setPlatforms({
@@ -36,102 +49,132 @@ function Postcomposer() {
 
   const limit = getLimit();
 
-  const getMessage = () => {
-    if (
-      !platforms.twitter &&
-      !platforms.instagram &&
-      !platforms.facebook &&
-      !platforms.linkedin
-    ) {
-      return "Select at least one platform.";
-    }
-
-    if (post.length > limit) {
-      return `❌ Character limit exceeded! Maximum ${limit} characters allowed.`;
-    }
-
-    if (limit - post.length <= 20) {
-      return `⚠ Only ${limit - post.length} characters remaining.`;
-    }
-
-    return "✅ Ready to Publish";
-  };
-
-  const publish = () => {
-    if (
-      !platforms.twitter &&
-      !platforms.instagram &&
-      !platforms.facebook &&
-      !platforms.linkedin
-    ) {
-      alert("Please select a platform.");
+  const saveDraft = () => {
+    if (post.trim() === "") {
+      alert("Please write something.");
       return;
     }
 
+    if (editIndex !== null) {
+      const updated = [...drafts];
+      updated[editIndex] = post;
+      setDrafts(updated);
+      setEditIndex(null);
+    } else {
+      setDrafts([...drafts, post]);
+    }
+
+    setPost("");
+  };
+
+  const editDraft = (index) => {
+    setPost(drafts[index]);
+    setEditIndex(index);
+  };
+
+  const deleteDraft = (index) => {
+    const updated = drafts.filter((_, i) => i !== index);
+    setDrafts(updated);
+  };
+
+  const publishPost = () => {
     if (post.length > limit) {
       alert("Character limit exceeded.");
       return;
     }
 
+    if (post.trim() === "") {
+      alert("Write a post first.");
+      return;
+    }
+
     alert("🎉 Post Published Successfully!");
+
+    setPost("");
+  };
+
+  const validation = () => {
+    if (post.length > limit)
+      return "❌ Character limit exceeded.";
+
+    if (limit - post.length <= 20)
+      return `⚠ Only ${limit - post.length} characters remaining`;
+
+    return "✅ Ready to Publish";
   };
 
   return (
     <div className="container">
+
       <h1>✨ Post Composer</h1>
-      <p className="subtitle">What's on your mind today?</p>
+
+      <p className="subtitle">
+        Share your thoughts with the world.
+      </p>
 
       <textarea
         placeholder="Write your post here..."
         value={post}
         onChange={(e) => setPost(e.target.value)}
-      />
+      ></textarea>
 
-      <p className="counter">
+      <div className="counter">
+
         {post.length} / {limit} Characters
-      </p>
 
-      <h3>Select Platforms</h3>
+      </div>
 
       <div className="platforms">
-        <label className="platform">
+
+        <label>
+
           <input
             type="checkbox"
             checked={platforms.twitter}
             onChange={() => handlePlatform("twitter")}
           />
+
           🐦 Twitter
+
         </label>
 
-        <label className="platform">
+        <label>
+
           <input
             type="checkbox"
             checked={platforms.instagram}
             onChange={() => handlePlatform("instagram")}
           />
-          📸 Instagram
+
+          📷 Instagram
+
         </label>
 
-        <label className="platform">
+        <label>
+
           <input
             type="checkbox"
             checked={platforms.facebook}
             onChange={() => handlePlatform("facebook")}
           />
+
           👍 Facebook
+
         </label>
 
-        <label className="platform">
+        <label>
+
           <input
             type="checkbox"
             checked={platforms.linkedin}
             onChange={() => handlePlatform("linkedin")}
           />
-          💼 LinkedIn
-        </label>
-      </div>
 
-      <h3>📷 Upload Image</h3>
+          💼 LinkedIn
+
+        </label>
+
+      </div>
 
       <input
         type="file"
@@ -140,32 +183,65 @@ function Postcomposer() {
       />
 
       {image && (
-        <p style={{ marginTop: "10px", color: "green" }}>
-          Selected: {image.name}
+        <p className="image-name">
+          📷 {image.name}
         </p>
       )}
 
-      <div
-        style={{
-          marginTop: "20px",
-          padding: "10px",
-          borderRadius: "8px",
-          background: "#f4f4f4",
-        }}
-      >
-        <strong>{getMessage()}</strong>
+      <div className="message">
+        {validation()}
       </div>
 
-      <button
-        onClick={publish}
-        disabled={post.length > limit}
-        style={{
-          marginTop: "20px",
-          opacity: post.length > limit ? 0.5 : 1,
-        }}
-      >
-        🚀 Publish Post
-      </button>
+      <div className="buttons">
+
+        <button onClick={saveDraft}>
+          💾 {editIndex !== null ? "Update Draft" : "Save Draft"}
+        </button>
+
+        <button
+          onClick={publishPost}
+          disabled={post.length > limit}
+        >
+          🚀 Publish
+        </button>
+
+      </div>
+
+      <div className="drafts">
+
+        <h2>📄 Saved Drafts</h2>
+                {drafts.length === 0 ? (
+          <p className="empty">No drafts saved yet.</p>
+        ) : (
+          drafts.map((draft, index) => (
+            <div className="draft-card" key={index}>
+
+              <p>{draft}</p>
+
+              <div className="draft-btns">
+
+                <button
+                  className="edit-btn"
+                  onClick={() => editDraft(index)}
+                >
+                  ✏ Edit
+                </button>
+
+                <button
+                  className="delete-btn"
+                  onClick={() => deleteDraft(index)}
+                >
+                  🗑 Delete
+                </button>
+
+              </div>
+
+            </div>
+          ))
+        )}
+
+      </div>
+
     </div>
   );
 }
